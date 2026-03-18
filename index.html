@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Analisador de CT-e</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: #f4f6f8; color: #1a1a1a; min-height: 100vh; }
+
+  header {
+    background: #1a2b4a;
+    color: #fff;
+    padding: 1rem 2rem;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  header h1 { font-size: 18px; font-weight: 600; letter-spacing: 0.02em; }
+  header span { font-size: 12px; background: #2e4a7a; padding: 3px 10px; border-radius: 20px; color: #a8c4f0; }
+
+  .container { max-width: 1200px; margin: 0 auto; padding: 1.5rem; }
+
+  #drop-zone {
+    border: 2px dashed #b0bed0;
+    border-radius: 12px;
+    padding: 3rem 1rem;
+    text-align: center;
+    cursor: pointer;
+    background: #fff;
+    transition: all 0.2s;
+    margin-bottom: 1.5rem;
+  }
+  #drop-zone:hover, #drop-zone.drag-over { border-color: #2563eb; background: #eff6ff; }
+  #drop-zone input[type=file] { display: none; }
+  .upload-icon { font-size: 40px; margin-bottom: 10px; }
+  .upload-title { font-size: 16px; font-weight: 600; color: #1a2b4a; margin-bottom: 6px; }
+  .upload-sub { font-size: 13px; color: #64748b; margin-bottom: 16px; }
+  .btn {
+    display: inline-block;
+    padding: 9px 22px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    transition: all 0.15s;
+  }
+  .btn-primary { background: #2563eb; color: #fff; }
+  .btn-primary:hover { background: #1d4ed8; }
+  .btn-danger { background: #fee2e2; color: #b91c1c; }
+  .btn-danger:hover { background: #fecaca; }
+  .btn-success { background: #dcfce7; color: #166534; }
+  .btn-success:hover { background: #bbf7d0; }
+
+  .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 1.5rem; }
+  .metric-card {
+    background: #fff;
+    border-radius: 10px;
+    padding: 1rem 1.25rem;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+  }
+  .metric-label { font-size: 12px; color: #64748b; margin-bottom: 6px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em; }
+  .metric-value { font-size: 22px; font-weight: 700; color: #1a2b4a; }
+  .metric-value.green { color: #16a34a; }
+  .metric-value.amber { color: #d97706; }
+  .metric-value.blue { color: #2563eb; }
+
+  .card {
+    background: #fff;
+    border-radius: 12px;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    margin-bottom: 1.25rem;
+    overflow: hidden;
+  }
+  .card-header {
+    padding: 0.85rem 1.25rem 0;
+    border-bottom: 1px solid #f1f5f9;
+  }
+  .card-body { padding: 1.25rem; }
+
+  .tabs { display: flex; gap: 0; }
+  .tab {
+    padding: 10px 20px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    border: none;
+    background: transparent;
+    color: #64748b;
+    border-bottom: 3px solid transparent;
+    transition: all 0.15s;
+  }
+  .tab:hover { color: #1a2b4a; background: #f8fafc; }
+  .tab.active { color: #2563eb; border-bottom-color: #2563eb; font-weight: 600; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th {
+    text-align: left;
+    padding: 8px 12px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #64748b;
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+  }
+  td { padding: 9px 12px; border-bottom: 1px solid #f1f5f9; color: #1e293b; vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #f8fafc; }
+
+  .badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .badge-0 { background: #dbeafe; color: #1d4ed8; }
+  .badge-1 { background: #dcfce7; color: #166534; }
+  .badge-2 { background: #fee2e2; color: #b91c1c; }
+  .badge-3 { background: #fef3c7; color: #92400e; }
+
+  /* modal ICMS */
+  .badge-icms-normal    { background: #eff6ff; color: #1d4ed8; }
+  .badge-icms-st        { background: #fef9c3; color: #854d0e; }
+  .badge-icms-isento    { background: #f1f5f9; color: #475569; }
+  .badge-icms-outros    { background: #faf5ff; color: #6d28d9; }
+  .badge-icms-outraUF   { background: #ecfdf5; color: #065f46; }
+  .badge-icms-diferimento { background: #fdf4ff; color: #7e22ce; }
+  .badge-icms-sn        { background: #fff7ed; color: #9a3412; }
+
+  /* subcontratação */
+  .badge-sub-sim { background: #fce7f3; color: #9d174d; }
+  .badge-sub-nao { background: #f1f5f9; color: #64748b; }
+
+  .bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .bar-label { font-size: 12px; color: #475569; min-width: 160px; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar-track { flex: 1; height: 10px; background: #f1f5f9; border-radius: 5px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 5px; background: #2563eb; transition: width 0.5s; }
+  .bar-val { font-size: 12px; color: #1e293b; font-weight: 600; min-width: 110px; text-align: right; }
+  .bar-count { font-size: 12px; color: #94a3b8; min-width: 55px; text-align: right; }
+
+  .file-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 1rem; }
+  .chip {
+    display: flex; align-items: center; gap: 6px;
+    background: #f1f5f9; border: 1px solid #e2e8f0;
+    border-radius: 6px; padding: 4px 10px;
+    font-size: 12px; color: #475569;
+  }
+  .chip.error { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+  .chip .dot { width: 7px; height: 7px; border-radius: 50%; background: #22c55e; flex-shrink: 0; }
+  .chip.error .dot { background: #ef4444; }
+
+  .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 8px; }
+  .actions-row { display: flex; gap: 8px; }
+
+  #results { display: none; }
+  #empty-hint { text-align: center; padding: 3rem; color: #94a3b8; font-size: 14px; }
+
+  .section-title { font-size: 13px; font-weight: 600; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 14px; }
+
+  .money { font-family: 'Courier New', monospace; }
+
+  tfoot td { font-weight: 700; background: #f8fafc; border-top: 2px solid #e2e8f0; }
+
+  @media print {
+    header { background: #1a2b4a !important; -webkit-print-color-adjust: exact; }
+    .btn, #drop-zone, .file-chips { display: none !important; }
+    body { background: #fff; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div style="font-size:24px">🚛</div>
+  <h1>Analisador de CT-e</h1>
+  <span>Conhecimento de Transporte Eletrônico</span>
+</header>
+
+<div class="container">
+
+  <div id="drop-zone" onclick="document.getElementById('file-input').click()">
+    <input type="file" id="file-input" accept=".xml" multiple onchange="handleFiles(this.files)">
+    <div class="upload-icon">📂</div>
+    <div class="upload-title">Selecionar arquivos XML de CT-e</div>
+    <div class="upload-sub">Arraste e solte aqui ou clique para escolher — pode selecionar vários de uma vez</div>
+    <button class="btn btn-primary" onclick="event.stopPropagation(); document.getElementById('file-input').click()">Escolher arquivos XML</button>
+  </div>
+
+  <div id="chips-area" style="display:none">
+    <div class="topbar">
+      <div id="file-chips" class="file-chips"></div>
+      <div class="actions-row">
+        <button class="btn btn-success" onclick="exportCSV()">⬇ Exportar CSV</button>
+        <button class="btn btn-danger" onclick="resetAll()">✕ Limpar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="empty-hint">Carregue arquivos XML de CT-e para visualizar o relatório</div>
+
+  <div id="results">
+    <div class="metrics" id="metrics-grid"></div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="tabs">
+          <button class="tab active" onclick="showTab('tipos')">📦 Tipos de CT-e</button>
+          <button class="tab" onclick="showTab('rotas')">🗺 Origem / Destino</button>
+          <button class="tab" onclick="showTab('icms')">💰 ICMS</button>
+          <button class="tab" onclick="showTab('detalhes')">📋 Detalhes</button>
+        </div>
+      </div>
+      <div class="card-body">
+
+        <div id="tab-tipos">
+          <div class="section-title">Quantidade e valor total por tipo</div>
+          <div id="tipos-content"></div>
+        </div>
+
+        <div id="tab-rotas" style="display:none">
+          <div class="section-title">Rotas por UF (origem → destino)</div>
+          <div id="rotas-content"></div>
+        </div>
+
+        <div id="tab-icms" style="display:none">
+          <div class="section-title">ICMS por UF de origem</div>
+          <div id="icms-content"></div>
+        </div>
+
+        <div id="tab-detalhes" style="display:none">
+          <div class="section-title">Todos os CT-e carregados</div>
+          <div style="overflow-x:auto">
+            <table id="tabela-detalhes">
+              <thead>
+                <tr>
+                  <th>Série / Nº</th>
+                  <th>Tipo CT-e</th>
+                  <th>Subcontrat.</th>
+                  <th>Modal ICMS</th>
+                  <th>Emissão</th>
+                  <th>Remetente</th>
+                  <th>Destinatário</th>
+                  <th>Origem → Destino</th>
+                  <th style="text-align:right">Frete</th>
+                  <th style="text-align:right">Desconto</th>
+                  <th style="text-align:right">Impostos</th>
+                  <th style="text-align:right">Valor Total</th>
+                  <th style="text-align:right">Base ICMS</th>
+                  <th style="text-align:right">Valor ICMS</th>
+                  <th style="text-align:right">Alíq. %</th>
+                </tr>
+              </thead>
+              <tbody id="detalhes-body"></tbody>
+              <tfoot id="detalhes-foot"></tfoot>
+            </table>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const TIPOS = { '0':'Normal', '1':'Complemento', '2':'Anulação', '3':'Substituto' };
+const ctes = [];
+
+const dz = document.getElementById('drop-zone');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag-over'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
+dz.addEventListener('drop', e => {
+  e.preventDefault(); dz.classList.remove('drag-over');
+  handleFiles(e.dataTransfer.files);
+});
+
+function handleFiles(files) {
+  const arr = Array.from(files);
+  let pending = arr.length;
+  if (!pending) return;
+  arr.forEach(f => {
+    const r = new FileReader();
+    r.onload = ev => {
+      try {
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(ev.target.result, 'application/xml');
+        const parseErr = doc.querySelector('parsererror');
+        if (parseErr) throw new Error('XML inválido');
+        const cte = parseCTe(doc, f.name);
+        if (cte) ctes.push({ ...cte, filename: f.name, ok: true });
+        else ctes.push({ filename: f.name, ok: false });
+      } catch(e) {
+        ctes.push({ filename: f.name, ok: false });
+      }
+      pending--;
+      if (pending === 0) render();
+    };
+    r.onerror = () => { ctes.push({ filename: f.name, ok: false }); pending--; if(!pending) render(); };
+    r.readAsText(f, 'UTF-8');
+  });
+}
+
+function gt(doc, tag) {
+  const el = doc.querySelector(tag);
+  return el ? el.textContent.trim() : '';
+}
+
+function parseCTe(doc, fname) {
+  // tenta localizar o infCte (com ou sem namespace)
+  let infCte = doc.querySelector('infCte');
+  if (!infCte) {
+    const all = doc.getElementsByTagNameNS('*', 'infCte');
+    if (all.length) infCte = all[0];
+  }
+
+  const tpCTe  = gt(doc, 'tpCTe')  || doc.getElementsByTagNameNS('*','tpCTe')[0]?.textContent?.trim() || '0';
+  const serie  = gt(doc, 'serie')   || doc.getElementsByTagNameNS('*','serie')[0]?.textContent?.trim() || '';
+  const nCT    = gt(doc, 'nCT')     || doc.getElementsByTagNameNS('*','nCT')[0]?.textContent?.trim() || '';
+  const dhEmi  = gt(doc, 'dhEmi')   || gt(doc, 'dEmi') || '';
+  const UFIni  = gt(doc, 'UFIni')   || doc.getElementsByTagNameNS('*','UFIni')[0]?.textContent?.trim() || '';
+  const UFFim  = gt(doc, 'UFFim')   || doc.getElementsByTagNameNS('*','UFFim')[0]?.textContent?.trim() || '';
+  const xMunIni= gt(doc, 'xMunIni') || '';
+  const xMunFim= gt(doc, 'xMunFim') || '';
+
+  function getxNome(el) {
+    if (!el) return '';
+    return (el.querySelector('xNome') || el.getElementsByTagNameNS('*','xNome')[0])?.textContent?.trim()
+        || (el.querySelector('CNPJ')  || el.getElementsByTagNameNS('*','CNPJ')[0])?.textContent?.trim() || '';
+  }
+  // Remetente: tag <rem> (expedidor do serviço)
+  const remEl  = doc.querySelector('rem')   || doc.getElementsByTagNameNS('*','rem')[0];
+  // Destinatário: <dest> → <receb> (recebedor) → <toma4>
+  const destEl = doc.querySelector('dest')  || doc.getElementsByTagNameNS('*','dest')[0];
+  const recebEl= doc.querySelector('receb') || doc.getElementsByTagNameNS('*','receb')[0];
+  const toma4El= doc.querySelector('toma4') || doc.getElementsByTagNameNS('*','toma4')[0];
+  // Expedidor real da carga
+  const expedEl= doc.querySelector('exped') || doc.getElementsByTagNameNS('*','exped')[0];
+
+  const xNomeRem  = getxNome(expedEl) || getxNome(remEl) || '';
+  const xNomeDest = getxNome(destEl)  || getxNome(recebEl) || getxNome(toma4El) || '';
+
+  const vTPrest = parseFloat(gt(doc,'vTPrest') || doc.getElementsByTagNameNS('*','vTPrest')[0]?.textContent || '0');
+  const vRec    = parseFloat(gt(doc,'vRec')    || doc.getElementsByTagNameNS('*','vRec')[0]?.textContent || '0');
+  const total   = vTPrest || vRec || 0;
+
+  // Subcontratação: tpServ=1 ou tag <subCont> presente
+  const tpServ     = gt(doc,'tpServ') || doc.getElementsByTagNameNS('*','tpServ')[0]?.textContent?.trim() || '';
+  const subContTag = doc.querySelector('subCont') || doc.getElementsByTagNameNS('*','subCont')[0];
+  const subcontratacao = (subContTag != null) || tpServ === '1';
+
+  // ICMS — detecta o tipo de tributação pela tag filha dentro de <ICMS>
+  const icmsTag       = doc.querySelector('ICMS')        || doc.getElementsByTagNameNS('*','ICMS')[0];
+  const icmsOutraUFTag= doc.querySelector('ICMSOutraUF') || doc.getElementsByTagNameNS('*','ICMSOutraUF')[0];
+  const icmsSNTag     = doc.querySelector('ICMSSN')      || doc.getElementsByTagNameNS('*','ICMSSN')[0];
+
+  let vBC = 0, vICMS = 0, pICMS = 0, CST = '';
+
+  if (icmsOutraUFTag) {
+    // ICMS interestadual — campos com sufixo OutraUF
+    const fn = (tag) => icmsOutraUFTag.querySelector(tag) || icmsOutraUFTag.getElementsByTagNameNS('*',tag)[0];
+    CST   = fn('CST')?.textContent?.trim() || '90';
+    vBC   = parseFloat(fn('vBCOutraUF')?.textContent   || '0');
+    vICMS = parseFloat(fn('vICMSOutraUF')?.textContent || '0');
+    pICMS = parseFloat(fn('pICMSOutraUF')?.textContent || '0');
+  } else {
+    // ICMS normal — campos padrão dentro da tag ICMS ou raiz
+    const root = icmsTag || doc;
+    const fn = (tag) => root.querySelector(tag) || root.getElementsByTagNameNS('*',tag)[0];
+    CST   = fn('CST')?.textContent?.trim()  || '';
+    vBC   = parseFloat(fn('vBC')?.textContent    || '0');
+    vICMS = parseFloat(fn('vICMS')?.textContent  || '0');
+    pICMS = parseFloat(fn('pICMS')?.textContent  || '0');
+  }
+
+  // Modal ICMS — ICMSOutraUF tem prioridade sobre CST
+  let modalICMS = 'Normal';
+  if (icmsOutraUFTag) {
+    modalICMS = 'Outra UF';
+  } else if (['60','99'].includes(CST)) {
+    modalICMS = 'Substituição Tributária';
+  } else if (['40','41','45','50'].includes(CST)) {
+    modalICMS = 'Isento/NT';
+  } else if (CST === '51') {
+    modalICMS = 'Diferimento';
+  } else if (icmsSNTag) {
+    modalICMS = 'Simples Nacional';
+  } else if (CST === '' && vICMS === 0 && vBC === 0) {
+    modalICMS = 'Isento/NT';
+  }
+
+    const chave = infCte ? (infCte.getAttribute('Id') || '') : '';
+
+  // Lê todos os componentes <Comp> do vPrest (desconto, frete, impostos, etc.)
+  const comps = {};
+  const compEls = [...(doc.querySelectorAll('Comp').length ? doc.querySelectorAll('Comp') : doc.getElementsByTagNameNS('*','Comp'))];
+  compEls.forEach(el => {
+    const nome = (el.querySelector('xNome') || el.getElementsByTagNameNS('*','xNome')[0])?.textContent?.trim().toUpperCase() || '';
+    const val  = parseFloat((el.querySelector('vComp') || el.getElementsByTagNameNS('*','vComp')[0])?.textContent?.trim() || '0');
+    if (nome) comps[nome] = (comps[nome] || 0) + val;
+  });
+  const vDesconto = comps['DESCONTO'] || 0;
+  const vFrete    = comps['FRETE VALOR'] || comps['FRETE'] || 0;
+  const vImpostos = comps['IMPOSTOS'] || comps['IMPOSTO'] || 0;
+
+  return { chave, tpCTe, serie, nCT, dhEmi, UFIni, UFFim, xMunIni, xMunFim, xNomeRem, xNomeDest, total, vBC, vICMS, pICMS, CST, subcontratacao, modalICMS, vDesconto, vFrete, vImpostos, comps };
+}
+
+function brl(v) {
+  return (v||0).toLocaleString('pt-BR', { style:'currency', currency:'BRL' });
+}
+function fmtDate(s) {
+  if (!s) return '';
+  return s.substring(0,10).split('-').reverse().join('/');
+}
+
+function render() {
+  const ok  = ctes.filter(c => c.ok);
+  const bad = ctes.filter(c => !c.ok);
+
+  document.getElementById('chips-area').style.display = '';
+  const chips = document.getElementById('file-chips');
+  chips.innerHTML = '';
+  ctes.forEach(c => {
+    const d = document.createElement('div');
+    d.className = 'chip' + (c.ok ? '' : ' error');
+    d.innerHTML = `<span class="dot"></span>${c.filename}`;
+    chips.appendChild(d);
+  });
+
+  if (!ok.length) {
+    document.getElementById('empty-hint').style.display = '';
+    document.getElementById('results').style.display = 'none';
+    document.getElementById('empty-hint').textContent = bad.length
+      ? 'Nenhum CT-e válido encontrado nos arquivos enviados.'
+      : 'Carregue arquivos XML de CT-e para visualizar o relatório';
+    return;
+  }
+
+  document.getElementById('empty-hint').style.display = 'none';
+  document.getElementById('results').style.display = '';
+
+  const totalGeral = ok.reduce((s,c) => s+c.total, 0);
+  const totalICMS  = ok.reduce((s,c) => s+c.vICMS, 0);
+  const totalBC    = ok.reduce((s,c) => s+c.vBC, 0);
+
+  const tiposMap = {};
+  ok.forEach(c => { tiposMap[c.tpCTe] = (tiposMap[c.tpCTe]||0)+1; });
+  const tipoCards = Object.keys(tiposMap).map(t =>
+    `<div class="metric-card"><div class="metric-label">Tipo ${TIPOS[t]||t}</div><div class="metric-value blue">${tiposMap[t]}</div></div>`
+  ).join('');
+
+  const nSub   = ok.filter(c=>c.subcontratacao).length;
+  const nST    = ok.filter(c=>c.modalICMS==='Substituição Tributária').length;
+  const nIsen  = ok.filter(c=>c.modalICMS==='Isento/NT').length;
+
+  document.getElementById('metrics-grid').innerHTML = `
+    <div class="metric-card"><div class="metric-label">CT-e carregados</div><div class="metric-value">${ok.length}</div></div>
+    <div class="metric-card"><div class="metric-label">Valor total</div><div class="metric-value green" style="font-size:16px">${brl(totalGeral)}</div></div>
+    <div class="metric-card"><div class="metric-label">Total ICMS</div><div class="metric-value amber" style="font-size:16px">${brl(totalICMS)}</div></div>
+    <div class="metric-card"><div class="metric-label">Base de cálculo</div><div class="metric-value" style="font-size:16px">${brl(totalBC)}</div></div>
+    ${tipoCards}
+    ${nSub>0?`<div class="metric-card"><div class="metric-label">Subcontratação</div><div class="metric-value" style="color:#9d174d">${nSub}</div></div>`:''}
+    ${nST>0?`<div class="metric-card"><div class="metric-label">ICMS ST</div><div class="metric-value" style="color:#854d0e">${nST}</div></div>`:''}
+    ${nIsen>0?`<div class="metric-card"><div class="metric-label">Isento/NT</div><div class="metric-value" style="color:#475569">${nIsen}</div></div>`:''}
+  `;
+
+  renderTipos(ok);
+  renderRotas(ok);
+  renderICMS(ok);
+  renderDetalhes(ok);
+}
+
+function renderTipos(ok) {
+  const map = {};
+  ok.forEach(c => {
+    if (!map[c.tpCTe]) map[c.tpCTe] = { count:0, total:0 };
+    map[c.tpCTe].count++;
+    map[c.tpCTe].total += c.total;
+  });
+  const maxVal = Math.max(...Object.values(map).map(v=>v.total), 1);
+  const html = Object.keys(map).sort().map(t => `
+    <div class="bar-row">
+      <div class="bar-label"><span class="badge badge-${t}">${TIPOS[t]||'Tipo '+t}</span></div>
+      <div class="bar-track"><div class="bar-fill" style="width:${(map[t].total/maxVal*100).toFixed(1)}%"></div></div>
+      <div class="bar-val">${brl(map[t].total)}</div>
+      <div class="bar-count">${map[t].count} CT-e</div>
+    </div>
+  `).join('');
+  document.getElementById('tipos-content').innerHTML = html;
+}
+
+function renderRotas(ok) {
+  const map = {};
+  ok.forEach(c => {
+    const k = `${c.UFIni||'?'} → ${c.UFFim||'?'}`;
+    if (!map[k]) map[k] = { count:0, total:0 };
+    map[k].count++;
+    map[k].total += c.total;
+  });
+  const sorted = Object.keys(map).sort((a,b)=>map[b].total-map[a].total);
+  const maxVal = Math.max(...sorted.map(k=>map[k].total), 1);
+  const html = sorted.map(k => `
+    <div class="bar-row">
+      <div class="bar-label" title="${k}">${k}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${(map[k].total/maxVal*100).toFixed(1)}%"></div></div>
+      <div class="bar-val">${brl(map[k].total)}</div>
+      <div class="bar-count">${map[k].count} CT-e</div>
+    </div>
+  `).join('');
+  document.getElementById('rotas-content').innerHTML = html || '<p style="color:#94a3b8">Nenhuma rota identificada.</p>';
+}
+
+function renderICMS(ok) {
+  const map = {};
+  ok.forEach(c => {
+    const k = c.UFIni || 'N/I';
+    if (!map[k]) map[k] = { count:0, vBC:0, vICMS:0 };
+    map[k].count++;
+    map[k].vBC   += c.vBC;
+    map[k].vICMS += c.vICMS;
+  });
+  const sorted = Object.keys(map).sort((a,b)=>map[b].vICMS-map[a].vICMS);
+  const totBC   = sorted.reduce((s,k)=>s+map[k].vBC,0);
+  const totICMS = sorted.reduce((s,k)=>s+map[k].vICMS,0);
+  const rows = sorted.map(uf => `
+    <tr>
+      <td><strong>${uf}</strong></td>
+      <td>${map[uf].count}</td>
+      <td class="money" style="text-align:right">${brl(map[uf].vBC)}</td>
+      <td class="money" style="text-align:right;color:#d97706;font-weight:600">${brl(map[uf].vICMS)}</td>
+      <td style="text-align:right">${map[uf].vBC>0 ? (map[uf].vICMS/map[uf].vBC*100).toFixed(2)+'%' : '-'}</td>
+    </tr>
+  `).join('');
+  document.getElementById('icms-content').innerHTML = `
+    <div style="overflow-x:auto"><table>
+      <thead><tr>
+        <th>UF</th><th>CT-e</th>
+        <th style="text-align:right">Base de Cálculo</th>
+        <th style="text-align:right">ICMS Total</th>
+        <th style="text-align:right">Alíq. Média</th>
+      </tr></thead>
+      <tbody>${rows}</tbody>
+      <tfoot><tr>
+        <td colspan="2">TOTAL</td>
+        <td class="money" style="text-align:right">${brl(totBC)}</td>
+        <td class="money" style="text-align:right">${brl(totICMS)}</td>
+        <td style="text-align:right">${totBC>0?(totICMS/totBC*100).toFixed(2)+'%':'-'}</td>
+      </tr></tfoot>
+    </table></div>
+  `;
+}
+
+function icmsBadge(m) {
+  if (m === 'Substituição Tributária') return '<span class="badge badge-icms-st">ST</span>';
+  if (m === 'Isento/NT')               return '<span class="badge badge-icms-isento">Isento/NT</span>';
+  if (m === 'Outra UF')                return '<span class="badge badge-icms-outraUF">Outra UF</span>';
+  if (m === 'Diferimento')             return '<span class="badge badge-icms-diferimento">Diferimento</span>';
+  if (m === 'Simples Nacional')        return '<span class="badge badge-icms-sn">Simples Nac.</span>';
+  return '<span class="badge badge-icms-normal">Normal</span>';
+}
+
+function renderDetalhes(ok) {
+  const rows = ok.map(c => `
+    <tr>
+      <td style="white-space:nowrap;font-family:monospace;font-size:12px">${c.serie}-${c.nCT}</td>
+      <td><span class="badge badge-${c.tpCTe}">${TIPOS[c.tpCTe]||c.tpCTe}</span></td>
+      <td>${c.subcontratacao ? '<span class="badge badge-sub-sim">Sim</span>' : '<span class="badge badge-sub-nao">Não</span>'}</td>
+      <td>${icmsBadge(c.modalICMS)}</td>
+      <td style="white-space:nowrap">${fmtDate(c.dhEmi)}</td>
+      <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${c.xNomeRem}">${c.xNomeRem||'-'}</td>
+      <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${c.xNomeDest}">${c.xNomeDest||'-'}</td>
+      <td style="white-space:nowrap">${c.xMunIni||c.UFIni||'?'} → ${c.xMunFim||c.UFFim||'?'}</td>
+      <td class="money" style="text-align:right">${brl(c.vFrete)}</td>
+      <td class="money" style="text-align:right;color:#b91c1c">${c.vDesconto>0?'-'+brl(c.vDesconto):'-'}</td>
+      <td class="money" style="text-align:right">${brl(c.vImpostos)}</td>
+      <td class="money" style="text-align:right;font-weight:600">${brl(c.total)}</td>
+      <td class="money" style="text-align:right">${brl(c.vBC)}</td>
+      <td class="money" style="text-align:right;color:#d97706">${brl(c.vICMS)}</td>
+      <td style="text-align:right">${c.vBC>0?(c.vICMS/c.vBC*100).toFixed(2)+'%':c.pICMS>0?c.pICMS.toFixed(2)+'%':'-'}</td>
+    </tr>
+  `).join('');
+  const totTotal   = ok.reduce((s,c)=>s+c.total,0);
+  const totBC      = ok.reduce((s,c)=>s+c.vBC,0);
+  const totICMS    = ok.reduce((s,c)=>s+c.vICMS,0);
+  const totFrete   = ok.reduce((s,c)=>s+c.vFrete,0);
+  const totDesc    = ok.reduce((s,c)=>s+c.vDesconto,0);
+  const totImp     = ok.reduce((s,c)=>s+c.vImpostos,0);
+  document.getElementById('detalhes-body').innerHTML = rows;
+  document.getElementById('detalhes-foot').innerHTML = `
+    <tr>
+      <td colspan="8" style="font-weight:700;color:#1a2b4a">TOTAL — ${ok.length} CT-e</td>
+      <td class="money" style="text-align:right;font-weight:700">${brl(totFrete)}</td>
+      <td class="money" style="text-align:right;font-weight:700;color:#b91c1c">${totDesc>0?'-'+brl(totDesc):'-'}</td>
+      <td class="money" style="text-align:right;font-weight:700">${brl(totImp)}</td>
+      <td class="money" style="text-align:right;font-weight:700;color:#16a34a">${brl(totTotal)}</td>
+      <td class="money" style="text-align:right;font-weight:700">${brl(totBC)}</td>
+      <td class="money" style="text-align:right;font-weight:700;color:#d97706">${brl(totICMS)}</td>
+      <td style="text-align:right;font-weight:700">${totBC>0?(totICMS/totBC*100).toFixed(2)+'%':'-'}</td>
+    </tr>
+  `;
+}
+
+function showTab(name) {
+  ['tipos','rotas','icms','detalhes'].forEach(t => {
+    document.getElementById('tab-'+t).style.display = t===name ? '' : 'none';
+  });
+  document.querySelectorAll('.tab').forEach((btn,i) => {
+    btn.classList.toggle('active', ['tipos','rotas','icms','detalhes'][i]===name);
+  });
+}
+
+function exportCSV() {
+  const ok = ctes.filter(c=>c.ok);
+  if (!ok.length) return;
+  const head = ['Serie','Numero','Tipo','Subcontratacao','ModalICMS','CST','Emissao','Remetente','Destinatario','UFOrigem','UFDestino','MunicOrigem','MunicDestino','Frete','Desconto','Impostos','ValorTotal','BaseICMS','ValorICMS','AliqICMS'];
+  const rows = ok.map(c => [
+    c.serie, c.nCT, TIPOS[c.tpCTe]||c.tpCTe,
+    c.subcontratacao?'Sim':'Não', c.modalICMS, c.CST,
+    fmtDate(c.dhEmi), `"${c.xNomeRem}"`, `"${c.xNomeDest}"`,
+    c.UFIni, c.UFFim, `"${c.xMunIni}"`, `"${c.xMunFim}"`,
+    c.vFrete.toFixed(2), c.vDesconto.toFixed(2), c.vImpostos.toFixed(2),
+    c.total.toFixed(2), c.vBC.toFixed(2), c.vICMS.toFixed(2),
+    c.vBC>0?(c.vICMS/c.vBC*100).toFixed(2):''
+  ].join(';'));
+  const totTotal = ok.reduce((s,c)=>s+c.total,0);
+  const totBC    = ok.reduce((s,c)=>s+c.vBC,0);
+  const totICMS  = ok.reduce((s,c)=>s+c.vICMS,0);
+  const totFreteCsv = ok.reduce((s,c)=>s+c.vFrete,0);
+  const totDescCsv  = ok.reduce((s,c)=>s+c.vDesconto,0);
+  const totImpCsv   = ok.reduce((s,c)=>s+c.vImpostos,0);
+  const totRow   = ['','','TOTAL','','','',ok.length+' CT-e','','','','','','',totFreteCsv.toFixed(2),totDescCsv.toFixed(2),totImpCsv.toFixed(2),totTotal.toFixed(2),totBC.toFixed(2),totICMS.toFixed(2),totBC>0?(totICMS/totBC*100).toFixed(2):''].join(';');
+  const csv = '\uFEFF' + [head.join(';'), ...rows, totRow].join('\r\n');
+  const blob = new Blob([csv], { type:'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'relatorio-cte.csv';
+  a.click();
+}
+
+function resetAll() {
+  ctes.length = 0;
+  document.getElementById('chips-area').style.display = 'none';
+  document.getElementById('results').style.display = 'none';
+  document.getElementById('empty-hint').style.display = '';
+  document.getElementById('empty-hint').textContent = 'Carregue arquivos XML de CT-e para visualizar o relatório';
+  document.getElementById('file-input').value = '';
+}
+</script>
+</body>
+</html>
